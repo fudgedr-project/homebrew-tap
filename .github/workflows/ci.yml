@@ -1,0 +1,78 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+          - runner: ubuntu-24.04
+          - runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: tap
+          persist-credentials: false
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c # 2026.12.28.1
+      - name: Audit, install, test, and uninstall formula
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          tap_dir="$(brew --repository)/Library/Taps/fudgedr-project/homebrew-tap"
+          mkdir -p "$(dirname "$tap_dir")"
+          rm -rf "$tap_dir"
+          ln -s "$GITHUB_WORKSPACE/tap" "$tap_dir"
+          if brew trust --help >/dev/null 2>&1; then
+            brew trust --formula fudgedr-project/tap/fudgectl
+          fi
+          brew audit --strict --online fudgedr-project/tap/fudgectl
+          brew install fudgedr-project/tap/fudgectl
+          brew test fudgectl
+          brew list fudgectl
+          brew uninstall fudgectl
+
+  # GitHub-hosted macOS arm64 runners are capacity-constrained (see
+  # github/community discussion #216661). Enable this job once the hosted
+  # arm64 pool is available again by setting repository variable
+  # ENABLE_MACOS_ARM64_CI=true.
+  test-macos-arm64:
+    if: vars.ENABLE_MACOS_ARM64_CI == 'true'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: tap
+          persist-credentials: false
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c # 2026.12.28.1
+      - name: Audit, install, test, and uninstall formula
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          tap_dir="$(brew --repository)/Library/Taps/fudgedr-project/homebrew-tap"
+          mkdir -p "$(dirname "$tap_dir")"
+          rm -rf "$tap_dir"
+          ln -s "$GITHUB_WORKSPACE/tap" "$tap_dir"
+          if brew trust --help >/dev/null 2>&1; then
+            brew trust --formula fudgedr-project/tap/fudgectl
+          fi
+          brew audit --strict --online fudgedr-project/tap/fudgectl
+          brew install fudgedr-project/tap/fudgectl
+          brew test fudgectl
+          brew list fudgectl
+          brew uninstall fudgectl
